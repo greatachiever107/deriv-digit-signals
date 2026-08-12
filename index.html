@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantum Analysis Tool — AI-Powered Analysis for Deriv Synthetic Markets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.47.0/iconfont/tabler-icons.min.css">
+<link rel="stylesheet" href="/src/style.css">
+<script>
+  (function(){
+    var saved = localStorage.getItem('theme');
+    if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  })();
+</script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <div class="brand">
+        <div class="eyebrow">AI-Powered Analysis for Deriv Synthetic Markets</div>
+        <h1>Quantum <span>Analysis Tool</span></h1>
+      </div>
+      <div class="head-right">
+        <div class="theme-toggle" id="themeToggle">
+          <button data-theme-choice="light">Light</button>
+          <button data-theme-choice="dark">Dark</button>
+        </div>
+        <div class="status">
+          <div class="dot" id="statusDot"></div>
+          <span id="statusText">connecting…</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-badge"><i class="ti ti-cpu" aria-hidden="true"></i> AI-powered</div>
+      <h2 class="hero-title">Real-time <span>market intelligence</span></h2>
+      <p class="hero-sub">Live statistical analysis across every Deriv synthetic index, updated continuously.</p>
+      <div class="hero-live"><span class="live-pulse-dot"></span> Live analysis running now</div>
+    </section>
+
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-icon c-teal"><i class="ti ti-trending-up" aria-hidden="true"></i></div>
+        <div>
+          <div class="stat-card-label">Last price</div>
+          <div class="stat-card-val" id="lastPrice">—</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon c-blue"><i class="ti ti-eye" aria-hidden="true"></i></div>
+        <div>
+          <div class="stat-card-label">Ticks seen</div>
+          <div class="stat-card-val" id="tickCount">0</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon c-purple"><i class="ti ti-chart-bar" aria-hidden="true"></i></div>
+        <div>
+          <div class="stat-card-label">Markets live</div>
+          <div class="stat-card-val" id="marketsLive">—</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon c-amber"><i class="ti ti-target-arrow" aria-hidden="true"></i></div>
+        <div>
+          <div class="stat-card-label">Avg top-digit accuracy</div>
+          <div class="stat-card-val" id="avgAccuracy">—</div>
+          <div class="stat-card-note">~10% expected on random data</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="global-controls">
+      <div>
+        <label class="lbl">Market</label>
+        <select id="symbolSelect">
+          <option value="R_10">Volatility 10 Index</option>
+          <option value="R_25">Volatility 25 Index</option>
+          <option value="R_50">Volatility 50 Index</option>
+          <option value="R_75">Volatility 75 Index</option>
+          <option value="R_100" selected>Volatility 100 Index</option>
+          <option value="1HZ10V">Volatility 10 (1s) Index</option>
+          <option value="1HZ25V">Volatility 25 (1s) Index</option>
+          <option value="1HZ50V">Volatility 50 (1s) Index</option>
+          <option value="1HZ75V">Volatility 75 (1s) Index</option>
+          <option value="1HZ100V">Volatility 100 (1s) Index</option>
+        </select>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="matches-differs"><i class="ti ti-arrows-shuffle" aria-hidden="true"></i> Matches / Differs</button>
+      <button class="tab-btn" data-tab="even-odd"><i class="ti ti-scale" aria-hidden="true"></i> Even / Odd</button>
+      <button class="tab-btn" data-tab="digits"><i class="ti ti-numbers" aria-hidden="true"></i> Digits Over/Under</button>
+      <button class="tab-btn" data-tab="ml-lab"><i class="ti ti-brain" aria-hidden="true"></i> ML Lab</button>
+    </nav>
+
+    <div class="tape-card">
+      <div class="tape-header">
+        <div class="tape-title">Last digit tape — <span id="tapeSymbol">R_100</span></div>
+        <div class="latest-badge"><span class="live-pulse-dot"></span> Latest</div>
+      </div>
+      <div class="tape" id="tape"></div>
+    </div>
+
+    <main id="tabContent"></main>
+
+    <div class="disclaimer-bar">
+      <i class="ti ti-shield-check" aria-hidden="true"></i>
+      <div>
+        <b>Read before you trade on this.</b> Deriv's synthetic/volatility indices are generated by an audited random number generator — each tick's last digit is designed to be statistically independent of the ones before it. The stats on this page describe what already happened, not what's coming next. Treat it as a live data view, not a predictive edge.
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

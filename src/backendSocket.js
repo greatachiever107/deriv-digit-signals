@@ -1,0 +1,231 @@
+// Connection to our own backend (see /backend in the project root, deployed
+// separately on Render) instead of connecting to Deriv directly. The
+// backend owns one shared upstream connection to Deriv and broadcasts live
+// state to every browser — this file is just the client side of that.
+const WS_URL = import.meta.env.VITE_BACKEND_WS_URL || 'ws://localhost:3001/ws';
+const MAX_BUFFER = 500;
+
+let ws = null;
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+let status = 'connecting';
+
+const marketState = new Map(); // symbol -> { name, digits, lastPrice, tickCount, phase, cycle, accuracy }
+const updateListeners = new Set(); // called with the affected symbol, or null for a bulk update
+const statusListeners = new Set();
+const mlListeners = new Set();
+
+let mlState = { symbol: null, lastResult: null, lastClassicalResult: null, lastEnsembleResult: null };
+
+function emitUpdate(symbol) {
+  updateListeners.forEach((cb) => cb(symbol));
+}
+
+function emitStatus() {
+  statusListeners.forEach((cb) => cb(status));
+}
+
+function emitMl() {
+  mlListeners.forEach((cb) => cb(mlState));
+}
+
+function mergeSnapshot(m) {
+  const existing = marketState.get(m.symbol);
+  marketState.set(m.symbol, {
+    name: m.name,
+    digits: m.digits || (existing ? existing.digits : []),
+    lastPrice: m.lastPrice,
+    tickCount: m.tickCount,
+    phase: m.phase,
+    cycle: m.cycle,
+    accuracy: m.accuracy,
+    differsAccuracy: m.differsAccuracy,
+    parity: m.parity,
+    parityAccuracy: m.parityAccuracy,
+    parityOutcomes: m.parityOutcomes || (existing ? existing.parityOutcomes : []),
+  });
+}
+
+function connect() {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  status = 'connecting';
+  emitStatus();
+
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    reconnectAttempts = 0;
+  };
+
+  ws.onmessage = (msg) => {
+    const data = JSON.parse(msg.data);
+
+    switch (data.type) {
+      case 'snapshot': {
+        data.markets.forEach(mergeSnapshot);
+        emitUpdate(null);
+        break;
+      }
+      case 'status': {
+        status = data.status;
+        emitStatus();
+        break;
+      }
+      case 'tick': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.digits = [...s.digits, data.digit].slice(-MAX_BUFFER);
+        s.lastPrice = data.quote;
+        s.tickCount = data.tickCount;
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'cycle': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.cycle = data.result;
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'phase': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.phase = data.phase;
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'accuracy': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.accuracy = data.accuracy;
+        s.differsAccuracy = data.differsAccuracy;
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'parity': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.parity = data.result;
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'parityAccuracy': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.parityAccuracy = data.accuracy;
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'parityOutcome': {
+        const s = marketState.get(data.symbol);
+        if (!s) break;
+        s.parityOutcomes = [...(s.parityOutcomes || []), data.outcome].slice(-30);
+        emitUpdate(data.symbol);
+        break;
+      }
+      case 'mlState': {
+        mlState = {
+          symbol: data.symbol,
+          lastResult: data.lastResult,
+          lastClassicalResult: data.lastClassicalResult,
+          lastEnsembleResult: data.lastEnsembleResult,
+        };
+        emitMl();
+        break;
+      }
+      case 'ml': {
+        mlState = { ...mlState, symbol: data.result.symbol, lastResult: data.result };
+        emitMl();
+        break;
+      }
+      case 'classicalMl': {
+        mlState = { ...mlState, symbol: data.result.symbol, lastClassicalResult: data.result };
+        emitMl();
+        break;
+      }
+      case 'ensemble': {
+        mlState = { ...mlState, symbol: data.result.symbol, lastEnsembleResult: data.result };
+        emitMl();
+        break;
+      }
+      default:
+        break;
+    }
+  };
+
+  ws.onerror = () => {
+    console.error('[backend] WebSocket error — is the backend running/reachable at', WS_URL, '?');
+  };
+
+  ws.onclose = () => {
+    status = 'disconnected — retrying…';
+    emitStatus();
+    reconnectAttempts += 1;
+    const delay = Math.min(1000 * 2 ** reconnectAttempts, 15000);
+    reconnectTimer = setTimeout(connect, delay);
+  };
+}
+
+export function init() {
+  connect();
+}
+
+// Fires on any update. If symbol is null, it's a bulk/initial update —
+// callers that care about a specific symbol should just re-check their
+// own market's snapshot rather than assuming symbol !== null.
+export function onUpdate(cb) {
+  updateListeners.add(cb);
+  return () => updateListeners.delete(cb);
+}
+
+export function onStatus(cb) {
+  statusListeners.add(cb);
+  return () => statusListeners.delete(cb);
+}
+
+export function getStatus() {
+  return status;
+}
+
+export function getMarkets() {
+  return [...marketState.entries()]
+    .map(([symbol, s]) => ({ symbol, name: s.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function getSnapshot(symbol) {
+  return marketState.get(symbol) || null;
+}
+
+export function getDigits(symbol, n) {
+  const s = marketState.get(symbol);
+  if (!s) return [];
+  return n ? s.digits.slice(-n) : s.digits;
+}
+
+export function getAllSnapshots() {
+  return [...marketState.entries()].map(([symbol, s]) => ({ symbol, ...s }));
+}
+
+export function onMl(cb) {
+  mlListeners.add(cb);
+  return () => mlListeners.delete(cb);
+}
+
+export function getMlState() {
+  return mlState;
+}
+
+function send(message) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(message));
+  }
+}
+
+export function startMl(symbol) {
+  send({ type: 'ml:start', symbol });
+}
+
+export function stopMl() {
+  send({ type: 'ml:stop' });
+}
