@@ -18,11 +18,16 @@ export function loadMarkets() {
       return;
     }
 
+    // Render's free-tier backend can take up to ~60s to wake from a cold
+    // start, so this needs real headroom beyond that — a shorter timeout
+    // was firing WHILE the backend was still waking up, and since nothing
+    // retried afterward, the UI stayed on the static fallback list even
+    // after the backend came online moments later.
     const timeoutId = setTimeout(() => {
       unsub();
       loadPromise = null; // allow a fresh attempt on retry
       reject(new Error('Timed out waiting for markets from the backend'));
-    }, 20000);
+    }, 65000);
 
     const unsub = backend.onUpdate(() => {
       const list = backend.getMarkets();

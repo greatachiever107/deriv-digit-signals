@@ -176,9 +176,13 @@ export function mount(container) {
           if (lastSnapshot.cycle) {
             const { topDigit, bottomDigit, scores, entropy, maxEntropy, sampleSize } = lastSnapshot.cycle;
             const pickDigit = mode === 'matches' ? topDigit : bottomDigit;
-            const pickScore = mode === 'matches' ? scores[topDigit] : 100 - scores[bottomDigit];
-            digitEl.textContent = pickDigit;
-            confEl.textContent = `${mode === 'matches' ? 'Match' : 'Differ'} confidence: ${Math.round(pickScore)}%`;
+            const rawScore = scores && Number.isInteger(pickDigit) && typeof scores[pickDigit] === 'number'
+              ? (mode === 'matches' ? scores[topDigit] : 100 - scores[bottomDigit])
+              : undefined;
+            digitEl.textContent = Number.isInteger(pickDigit) ? pickDigit : '—';
+            confEl.textContent = Number.isFinite(rawScore)
+              ? `${mode === 'matches' ? 'Match' : 'Differ'} confidence: ${Math.round(rawScore)}%`
+              : `${mode === 'matches' ? 'Match' : 'Differ'} confidence: —`;
             tierEl.innerHTML = tierBadge(lastSnapshot.cycle);
             statVals[0].textContent = sampleSize;
             statVals[1].textContent = `${entropy.toFixed(2)}/${maxEntropy.toFixed(2)}`;

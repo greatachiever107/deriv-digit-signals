@@ -100,7 +100,7 @@ els.symbolSelect.addEventListener('change', (e) => {
   lastRenderedTickCount = 0;
 });
 
-async function populateMarkets() {
+async function populateMarkets(retriesLeft = 3) {
   try {
     const marketList = await loadMarkets();
     if (marketList.length === 0) return; // keep the static fallback in index.html
@@ -121,6 +121,12 @@ async function populateMarkets() {
     }
   } catch (e) {
     console.warn('[app] could not load live market list, keeping static options', e);
+    // A cold-starting backend can still come online after this attempt
+    // times out — retry a few times instead of leaving the UI stuck on
+    // the static list for the rest of the session.
+    if (retriesLeft > 0) {
+      setTimeout(() => populateMarkets(retriesLeft - 1), 5000);
+    }
   }
 }
 
