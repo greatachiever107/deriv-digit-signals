@@ -16,7 +16,7 @@ function tierBadge(parityCycle) {
   if (!parityCycle) return '';
   const elevated = parityCycle.chiSquarePValue < 0.05;
   return elevated
-    ? `<span class="tier-badge tier-elevated"><i class="ti ti-alert-triangle"></i> Elevated deviation</span>`
+    ? `<span class="tier-badge tier-elevated"><i class="ti ti-alert-triangle"></i> Reduced Alignment</span>`
     : `<span class="tier-badge tier-baseline"><i class="ti ti-circle-check"></i> Baseline</span>`;
 }
 
