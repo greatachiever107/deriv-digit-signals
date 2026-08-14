@@ -84,7 +84,8 @@ export async function updatePassword(newPassword) {
 }
 
 export function isSubscribed() {
-  return authState.profile?.subscription_status === 'active';
+  const p = authState.profile;
+  return p?.is_admin === true || p?.subscription_status === 'active';
 }
 
 // Supabase access tokens are short-lived and auto-refreshed by the client
@@ -93,3 +94,4 @@ export function isSubscribed() {
 export function getAccessToken() {
   return authState.session?.access_token || null;
 }
+
