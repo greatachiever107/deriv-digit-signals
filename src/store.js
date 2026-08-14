@@ -54,8 +54,12 @@ backend.onStatus((status) => {
   notify();
 });
 
-export function init() {
-  backend.init();
+export function init(tokenGetter) {
+  backend.init(tokenGetter);
+}
+
+export function reconnectNow() {
+  backend.reconnectNow();
 }
 
 export function changeSymbol(symbol) {

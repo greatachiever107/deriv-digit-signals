@@ -5,10 +5,12 @@
 const WS_URL = import.meta.env.VITE_BACKEND_WS_URL || 'ws://localhost:3001/ws';
 const MAX_BUFFER = 500;
 
+let getToken = () => null; // set via init(); called fresh on every connect so a refreshed token is always used
 let ws = null;
 let reconnectAttempts = 0;
 let reconnectTimer = null;
 let status = 'connecting';
+let unauthorized = false; // true if the backend rejected us for auth/subscription reasons — don't keep retrying blindly
 
 const marketState = new Map(); // symbol -> { name, digits, lastPrice, tickCount, phase, cycle, accuracy }
 const updateListeners = new Set(); // called with the affected symbol, or null for a bulk update
@@ -48,10 +50,13 @@ function mergeSnapshot(m) {
 
 function connect() {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  unauthorized = false;
   status = 'connecting';
   emitStatus();
 
-  ws = new WebSocket(WS_URL);
+  const token = getToken();
+  const url = token ? `${WS_URL}?token=${encodeURIComponent(token)}` : WS_URL;
+  ws = new WebSocket(url);
 
   ws.onopen = () => {
     reconnectAttempts = 0;
@@ -157,7 +162,20 @@ function connect() {
     console.error('[backend] WebSocket error — is the backend running/reachable at', WS_URL, '?');
   };
 
-  ws.onclose = () => {
+  ws.onclose = (event) => {
+    // 4001 = the backend rejected us for auth/subscription reasons (see
+    // server.js). Retrying immediately with the same token would just
+    // get rejected again — back off harder and let the UI's auth gate
+    // (which reacts to subscription state independently) be the thing
+    // that decides when to try again, rather than hammering the backend.
+    if (event.code === 4001) {
+      unauthorized = true;
+      status = 'unauthorized';
+      emitStatus();
+      reconnectTimer = setTimeout(connect, 15000);
+      return;
+    }
+
     status = 'disconnected — retrying…';
     emitStatus();
     reconnectAttempts += 1;
@@ -166,7 +184,15 @@ function connect() {
   };
 }
 
-export function init() {
+export function init(tokenGetter) {
+  getToken = tokenGetter || (() => null);
+  connect();
+}
+
+// Call after a sign-in or subscription change so a previously-rejected
+// connection retries immediately with the new token, instead of waiting
+// out the 15s backoff above.
+export function reconnectNow() {
   connect();
 }
 

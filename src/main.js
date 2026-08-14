@@ -6,6 +6,9 @@ import * as matchesDiffers from './tabs/matchesDiffers.js';
 import * as evenOdd from './tabs/evenOdd.js';
 import * as digits from './tabs/digits.js';
 import * as mlLab from './tabs/mlLab.js';
+import { initAuth, onAuthChange, isSubscribed, getAccessToken } from './auth.js';
+import { mountGate, mountAccountWidget } from './authUI.js';
+import { supabaseConfigured } from './supabaseClient.js';
 
 const tabs = {
   'matches-differs': matchesDiffers,
@@ -27,6 +30,9 @@ const els = {
   themeToggle: document.getElementById('themeToggle'),
   marketsLive: document.getElementById('marketsLive'),
   avgAccuracy: document.getElementById('avgAccuracy'),
+  appRoot: document.getElementById('appRoot'),
+  authGate: document.getElementById('authGate'),
+  accountWidget: document.getElementById('accountWidget'),
 };
 
 function applyTheme(theme) {
@@ -150,6 +156,36 @@ function renderAggregateStats() {
 }
 onUpdate(renderAggregateStats);
 
-init();
-switchTab(activeTab);
-populateMarkets();
+// --- Auth / subscription gate ------------------------------------------
+// The main app (WebSocket connection, tabs, everything) only starts once
+// the person is signed in AND has an active subscription. Until then,
+// #authGate shows sign-in/sign-up/subscribe screens and #appRoot stays
+// hidden. If Supabase isn't configured at all yet, we don't block —
+// that's a setup-in-progress state, not a real access decision.
+let appStarted = false;
+let unmountGate = null;
+
+function startAppOnce() {
+  if (appStarted) return;
+  appStarted = true;
+  init(getAccessToken); // backendSocket attaches this token to the WebSocket connection
+  switchTab(activeTab);
+  populateMarkets();
+}
+
+function renderGate() {
+  const allowed = !supabaseConfigured || isSubscribed();
+
+  if (allowed) {
+    els.appRoot.style.display = '';
+    if (unmountGate) { unmountGate(); unmountGate = null; els.authGate.innerHTML = ''; }
+    startAppOnce();
+  } else {
+    els.appRoot.style.display = 'none';
+    if (!unmountGate) unmountGate = mountGate(els.authGate);
+  }
+}
+
+mountAccountWidget(els.accountWidget);
+onAuthChange(renderGate);
+initAuth().then(renderGate);

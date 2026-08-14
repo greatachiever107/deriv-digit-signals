@@ -1,0 +1,445 @@
+import { supabaseConfigured } from './supabaseClient.js';
+import {
+  authState,
+  onAuthChange,
+  signIn,
+  signUp,
+  signOut,
+  requestPasswordReset,
+  updatePassword,
+  isSubscribed,
+  refreshProfile,
+} from './auth.js';
+import { authFetch, publicFetch } from './backendHttp.js';
+
+// Which screen within the signed-out flow is showing. Reset on every full
+// re-render trigger (auth state change), not persisted — a page reload
+// always starts back at 'signin', except password-recovery links, which
+// auth.js detects independently via authState.passwordRecovery.
+let screen = 'signin'; // 'signin' | 'signup' | 'forgot'
+let formError = '';
+let formBusy = false;
+let checkoutBusy = false;
+let cryptoOpen = false;
+let cryptoBusy = false;
+let cryptoInfo = null; // { walletAddress, priceUsdt, network, accessDays } — fetched once, lazily
+let cryptoInfoLoading = false;
+let activeRender = null; // set by mountGate — lets the async crypto-info fetch below trigger a re-render once it lands
+
+function configWarningHtml() {
+  return `
+    <div class="note" style="margin:0 0 20px;">
+      <b>Not configured yet.</b> Login won't work until <code>VITE_SUPABASE_URL</code> and
+      <code>VITE_SUPABASE_ANON_KEY</code> are set — see AUTH_BILLING_SETUP.md at the project root.
+    </div>
+  `;
+}
+
+function checkoutStatusFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('checkout'); // 'success' | 'cancelled' | null
+}
+
+function buildCryptoSectionHtml() {
+  const { walletAddress, priceUsdt, network, accessDays } = cryptoInfo;
+  return `
+    <div class="crypto-section">
+      <div class="sub" style="margin-bottom:6px;">
+        Send exactly <b>${priceUsdt} USDT</b> on <b>${network}</b> to the address below.
+        This activates access for ${accessDays} days — it's a one-time payment, not
+        auto-renewing, so you'll pay again to extend once it runs out.
+      </div>
+      <div class="crypto-address-row">
+        <code class="crypto-address">${walletAddress}</code>
+        <button type="button" id="crypto-copy" class="account-btn">Copy</button>
+      </div>
+      <div class="auth-error" style="margin:12px 0;">
+        Only send USDT on <b>BNB Smart Chain (BEP-20)</b>. Sending on any other network, or
+        sending a different token, cannot be recovered. Crypto payments are final —
+        there are no refunds.
+      </div>
+      <label class="lbl">Transaction hash (after sending)</label>
+      <input type="text" id="crypto-tx-input" class="auth-input" placeholder="0x..." />
+      <button type="button" id="crypto-verify-btn" class="auth-submit" ${cryptoBusy ? 'disabled' : ''}>
+        ${cryptoBusy ? 'Verifying…' : 'Verify payment'}
+      </button>
+    </div>
+  `;
+}
+
+export function mountGate(container) {
+  function render() {
+    container.innerHTML = '';
+    container.appendChild(buildScreen());
+  }
+
+  function buildScreen() {
+    const wrap = document.createElement('div');
+    wrap.className = 'auth-wrap';
+
+    if (!supabaseConfigured) {
+      wrap.innerHTML = configWarningHtml();
+      return wrap;
+    }
+
+    if (!authState.ready) {
+      wrap.innerHTML = `<div class="auth-card"><div class="sub">Loading…</div></div>`;
+      return wrap;
+    }
+
+    if (authState.passwordRecovery) {
+      wrap.appendChild(buildResetPasswordCard());
+      return wrap;
+    }
+
+    if (!authState.session) {
+      wrap.appendChild(buildSignedOutCard());
+      return wrap;
+    }
+
+    // Signed in but not subscribed
+    wrap.appendChild(buildSubscribeCard());
+    return wrap;
+  }
+
+  function buildSignedOutCard() {
+    const card = document.createElement('div');
+    card.className = 'auth-card';
+
+    const isSignup = screen === 'signup';
+    const isForgot = screen === 'forgot';
+
+    card.innerHTML = `
+      <div class="auth-tabs">
+        <button class="auth-tab ${!isSignup && !isForgot ? 'active' : ''}" data-screen="signin">Sign in</button>
+        <button class="auth-tab ${isSignup ? 'active' : ''}" data-screen="signup">Create account</button>
+      </div>
+      ${isForgot ? `
+        <h2 style="margin-top:16px;">Reset your password</h2>
+        <div class="sub" style="margin-bottom:16px;">Enter your account email and we'll send you a reset link.</div>
+        <form id="auth-form">
+          <label class="lbl">Email</label>
+          <input type="email" name="email" required autocomplete="email" class="auth-input" />
+          ${formError ? `<div class="auth-error">${formError}</div>` : ''}
+          <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Sending…' : 'Send reset link'}</button>
+        </form>
+        <div class="auth-switch"><a href="#" id="auth-back">Back to sign in</a></div>
+      ` : `
+        <h2 style="margin-top:16px;">${isSignup ? 'Create your account' : 'Welcome back'}</h2>
+        <form id="auth-form">
+          <label class="lbl">Email</label>
+          <input type="email" name="email" required autocomplete="email" class="auth-input" />
+          <label class="lbl" style="margin-top:10px;">Password</label>
+          <input type="password" name="password" required minlength="6" autocomplete="${isSignup ? 'new-password' : 'current-password'}" class="auth-input" />
+          ${formError ? `<div class="auth-error">${formError}</div>` : ''}
+          <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait…' : (isSignup ? 'Create account' : 'Sign in')}</button>
+        </form>
+        ${!isSignup ? `<div class="auth-switch"><a href="#" id="auth-forgot">Forgot password?</a></div>` : ''}
+      `}
+    `;
+
+    card.querySelectorAll('.auth-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        screen = btn.dataset.screen;
+        formError = '';
+        render();
+      });
+    });
+
+    const backLink = card.querySelector('#auth-back');
+    if (backLink) backLink.addEventListener('click', (e) => { e.preventDefault(); screen = 'signin'; formError = ''; render(); });
+
+    const forgotLink = card.querySelector('#auth-forgot');
+    if (forgotLink) forgotLink.addEventListener('click', (e) => { e.preventDefault(); screen = 'forgot'; formError = ''; render(); });
+
+    const form = card.querySelector('#auth-form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const email = data.get('email');
+      const password = data.get('password');
+      formError = '';
+      formBusy = true;
+      render();
+
+      try {
+        if (isForgot) {
+          const { error } = await requestPasswordReset(email);
+          if (error) throw error;
+          formBusy = false;
+          screen = 'signin';
+          formError = '';
+          render();
+          window.alert('Check your email for a password reset link.');
+          return;
+        }
+        const { error } = isSignup ? await signUp(email, password) : await signIn(email, password);
+        if (error) throw error;
+        if (isSignup) {
+          formBusy = false;
+          render();
+          window.alert('Account created — check your email to confirm it, then sign in.');
+          screen = 'signin';
+          render();
+          return;
+        }
+        // onAuthChange listener re-renders the whole gate on success
+      } catch (err) {
+        formError = err.message || 'Something went wrong.';
+        formBusy = false;
+        render();
+      }
+    });
+
+    return card;
+  }
+
+  function buildResetPasswordCard() {
+    const card = document.createElement('div');
+    card.className = 'auth-card';
+    card.innerHTML = `
+      <h2>Set a new password</h2>
+      <div class="sub" style="margin-bottom:16px;">Choose a new password for your account.</div>
+      <form id="reset-form">
+        <label class="lbl">New password</label>
+        <input type="password" name="password" required minlength="6" autocomplete="new-password" class="auth-input" />
+        ${formError ? `<div class="auth-error">${formError}</div>` : ''}
+        <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Saving…' : 'Save new password'}</button>
+      </form>
+    `;
+    const form = card.querySelector('#reset-form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = new FormData(form).get('password');
+      formError = '';
+      formBusy = true;
+      render();
+      const { error } = await updatePassword(password);
+      formBusy = false;
+      if (error) {
+        formError = error.message;
+        render();
+        return;
+      }
+      window.alert('Password updated — you\'re signed in.');
+      render();
+    });
+    return card;
+  }
+
+  function buildSubscribeCard() {
+    const card = document.createElement('div');
+    card.className = 'auth-card';
+    card.style.maxWidth = '440px';
+
+    if (!cryptoInfo && !cryptoInfoLoading) {
+      cryptoInfoLoading = true;
+      publicFetch('/api/billing/crypto/info')
+        .then((info) => { cryptoInfo = info; })
+        .catch(() => { cryptoInfo = null; })
+        .finally(() => { cryptoInfoLoading = false; if (activeRender) activeRender(); });
+    }
+
+    const status = checkoutStatusFromUrl();
+    const cancelledNote = status === 'cancelled'
+      ? `<div class="auth-error" style="margin-bottom:14px;">Checkout was cancelled — no charge was made.</div>` : '';
+
+    const cryptoAvailable = cryptoInfo && cryptoInfo.walletAddress;
+
+    card.innerHTML = `
+      <h2>Subscribe to continue</h2>
+      <div class="sub" style="margin-bottom:16px;">
+        Signed in as <b>${authState.session.user.email}</b>. A subscription is required to access the live tools.
+      </div>
+      ${cancelledNote}
+      <button id="checkout-btn" class="auth-submit" ${checkoutBusy ? 'disabled' : ''}>${checkoutBusy ? 'Redirecting…' : 'Pay with Card or M-Pesa'}</button>
+
+      ${cryptoAvailable ? `
+        <button id="crypto-toggle" class="auth-submit" style="margin-top:10px;background:var(--panel-2);color:inherit;">
+          ${cryptoOpen ? 'Hide USDT payment option' : 'Pay with USDT instead'}
+        </button>
+        ${cryptoOpen ? buildCryptoSectionHtml() : ''}
+      ` : ''}
+
+      <div class="auth-switch"><a href="#" id="signout-link">Sign out</a></div>
+      ${formError ? `<div class="auth-error" style="margin-top:12px;">${formError}</div>` : ''}
+    `;
+
+    card.querySelector('#checkout-btn').addEventListener('click', async () => {
+      formError = '';
+      checkoutBusy = true;
+      render();
+      try {
+        const { url } = await authFetch('/api/billing/paystack/checkout', { method: 'POST' });
+        window.location.href = url;
+      } catch (err) {
+        formError = err.message;
+        checkoutBusy = false;
+        render();
+      }
+    });
+
+    const cryptoToggle = card.querySelector('#crypto-toggle');
+    if (cryptoToggle) {
+      cryptoToggle.addEventListener('click', () => {
+        cryptoOpen = !cryptoOpen;
+        formError = '';
+        render();
+      });
+    }
+
+    const copyBtn = card.querySelector('#crypto-copy');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(cryptoInfo.walletAddress);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+      });
+    }
+
+    const verifyBtn = card.querySelector('#crypto-verify-btn');
+    if (verifyBtn) {
+      verifyBtn.addEventListener('click', async () => {
+        const input = card.querySelector('#crypto-tx-input');
+        const txHash = input.value.trim();
+        if (!txHash) { formError = 'Enter the transaction hash from your USDT payment.'; render(); return; }
+        formError = '';
+        cryptoBusy = true;
+        render();
+        try {
+          await authFetch('/api/billing/crypto/submit', { method: 'POST', body: JSON.stringify({ txHash }) });
+          await refreshProfile();
+          cryptoBusy = false;
+          // A successful verify triggers isSubscribed() to flip true, and
+          // the onAuthChange-driven render loop swaps the whole gate away
+          // — nothing else to do here.
+        } catch (err) {
+          formError = err.message;
+          cryptoBusy = false;
+          render();
+        }
+      });
+    }
+
+    card.querySelector('#signout-link').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await signOut();
+    });
+
+    return card;
+  }
+
+  activeRender = render;
+  render();
+  const unsub = onAuthChange(() => {
+    // A fresh auth event (e.g. just signed in) means any stale form state
+    // from a previous screen shouldn't carry over.
+    formError = '';
+    formBusy = false;
+    render();
+  });
+
+  // If we just landed back from Stripe/Paystack with ?checkout=success,
+  // the webhook may take a few seconds to land — poll the profile briefly
+  // so the subscribe screen clears itself without the user reloading.
+  let pollTimer = null;
+  if (checkoutStatusFromUrl() === 'success') {
+    let attempts = 0;
+    pollTimer = setInterval(async () => {
+      attempts += 1;
+      await refreshProfile();
+      if (isSubscribed() || attempts > 10) clearInterval(pollTimer);
+    }, 2000);
+  }
+
+  return () => {
+    unsub();
+    if (pollTimer) clearInterval(pollTimer);
+    if (activeRender === render) activeRender = null;
+  };
+}
+
+export function mountAccountWidget(container) {
+  function daysLeftLabel() {
+    const end = authState.profile?.current_period_end;
+    if (!end) return '';
+    const days = Math.max(0, Math.ceil((new Date(end) - Date.now()) / (24 * 60 * 60 * 1000)));
+    return ` · ${days}d left`;
+  }
+
+  function render() {
+    if (!supabaseConfigured || !authState.session) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const plan = authState.profile?.plan; // 'stripe' | 'paystack' | 'crypto' | null
+    const billingLabel = plan === 'paystack' ? 'Cancel plan'
+      : plan === 'crypto' ? `Renew (USDT)${daysLeftLabel()}`
+      : 'Billing';
+    const showBillingBtn = plan === 'stripe' || plan === 'paystack' || plan === 'crypto';
+
+    container.innerHTML = `
+      <div class="account-widget">
+        <span class="account-email">${authState.session.user.email}</span>
+        ${showBillingBtn ? `<button id="billing-btn" class="account-btn">${billingLabel}</button>` : ''}
+        <button id="signout-btn" class="account-btn">Sign out</button>
+      </div>
+    `;
+    container.querySelector('#signout-btn').addEventListener('click', () => signOut());
+
+    const billingBtn = container.querySelector('#billing-btn');
+    if (!billingBtn) return;
+
+    billingBtn.addEventListener('click', async () => {
+      if (plan === 'stripe') {
+        billingBtn.disabled = true;
+        billingBtn.textContent = '…';
+        try {
+          const { url } = await authFetch('/api/billing/portal', { method: 'POST' });
+          window.location.href = url;
+        } catch (err) {
+          window.alert(err.message);
+          billingBtn.disabled = false;
+          billingBtn.textContent = billingLabel;
+        }
+        return;
+      }
+
+      if (plan === 'paystack') {
+        if (!window.confirm('Cancel your card/M-Pesa subscription? You\'ll keep access until the current period ends.')) return;
+        billingBtn.disabled = true;
+        billingBtn.textContent = '…';
+        try {
+          await authFetch('/api/billing/paystack/cancel', { method: 'POST' });
+          await refreshProfile();
+          window.alert('Subscription canceled.');
+        } catch (err) {
+          window.alert(err.message);
+        }
+        billingBtn.disabled = false;
+        render();
+        return;
+      }
+
+      if (plan === 'crypto') {
+        const txHash = window.prompt('Paste the transaction hash of your new USDT payment to extend access:');
+        if (!txHash || !txHash.trim()) return;
+        billingBtn.disabled = true;
+        billingBtn.textContent = 'Verifying…';
+        try {
+          await authFetch('/api/billing/crypto/submit', { method: 'POST', body: JSON.stringify({ txHash: txHash.trim() }) });
+          await refreshProfile();
+          window.alert('Payment verified — access extended.');
+        } catch (err) {
+          window.alert(err.message);
+        }
+        billingBtn.disabled = false;
+        render();
+      }
+    });
+  }
+
+  render();
+  return onAuthChange(render);
+}

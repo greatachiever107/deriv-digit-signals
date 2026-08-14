@@ -102,3 +102,11 @@ random data, long-run accuracy should hover near 10%, and the
 entropy/chi-square numbers on each card are there specifically so you can
 see that for yourself rather than take the confidence score on faith.
 Treat this as a live data view, not a predictive edge.
+
+## Auth & billing
+
+Sign-in, password reset, and subscription gating live in `src/auth.js`,
+`src/authUI.js`, and `src/supabaseClient.js`. See
+`../AUTH_BILLING_SETUP.md` at the project root for the full setup —
+without it configured, the app runs open (no login required), which is
+fine for local development.
