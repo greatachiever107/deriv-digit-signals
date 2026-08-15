@@ -285,7 +285,7 @@ export function mountGate(container) {
         Signed in as <b>${authState.session.user.email}</b>. A subscription is required to access the live tools.
       </div>
       ${cancelledNote}
-      <button id="checkout-btn" class="auth-submit" ${checkoutBusy ? 'disabled' : ''}>${checkoutBusy ? 'Redirecting…' : '<i class="ti ti-credit-card" aria-hidden="true"></i> Pay with Card or M-Pesa'}</button>
+      <button id="checkout-btn" class="auth-submit" ${checkoutBusy ? 'disabled' : ''}>${checkoutBusy ? 'Redirecting…' : '<i class="ti ti-credit-card" aria-hidden="true"></i> Pay with Card or M-Pesa (Coming soon)'}</button>
 
       ${cryptoAvailable ? `
         <button id="crypto-toggle" class="auth-submit" style="margin-top:10px;background:var(--panel-2);color:inherit;">
