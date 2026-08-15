@@ -128,8 +128,8 @@ export function mountGate(container) {
         </form>
         <div class="auth-switch"><a href="#" id="auth-back">Back to sign in</a></div>
       ` : `
-        <div class="auth-card-heading-row">
-          <h2 style="margin-top:18px;">${isSignup ? 'Create your account' : 'Welcome back'}</h2>
+        <div class="auth-card-heading-row" style="margin-top:18px;">
+          <h2>${isSignup ? 'Create your account' : 'Welcome back'}</h2>
           <i class="ti ti-activity" aria-hidden="true"></i>
         </div>
         <div class="sub" style="margin-bottom:16px;">${isSignup ? 'Start your subscription to unlock the live tools.' : 'Sign in to access your dashboard.'}</div>
