@@ -6,7 +6,7 @@
 <title>Quantum Analysis Tool — AI-Powered Analysis for Deriv Synthetic Markets</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.47.0/iconfont/tabler-icons.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.46.0/tabler-icons.min.css">
 <link rel="stylesheet" href="/src/style.css">
 <script>
   (function(){
@@ -145,19 +145,23 @@
       </div>
 
       <footer class="landing-footer">
-        <div class="landing-footer-brand">
+        <div class="landing-footer-col landing-footer-brand">
           <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
             <path d="M17 1.5L31.5 9.75V24.25L17 32.5L2.5 24.25V9.75L17 1.5Z" fill="url(#logoGrad2)"/>
+            <path d="M17 8L25 12.5V21.5L17 26L9 21.5V12.5L17 8Z" fill="var(--fq-navy-deep)"/>
+            <circle cx="17" cy="17" r="4.2" fill="url(#logoGrad2)"/>
             <defs><linearGradient id="logoGrad2" x1="2.5" y1="1.5" x2="31.5" y2="32.5" gradientUnits="userSpaceOnUse"><stop stop-color="#00C878"/><stop offset="1" stop-color="#00D9FF"/></linearGradient></defs>
           </svg>
-          <div>
-            <div class="landing-footer-name">Quantum Analysis Tool</div>
-            <div class="landing-footer-tag">AI-powered analytics for Deriv synthetic markets.</div>
-          </div>
+          <div class="landing-footer-name">Quantum<br><span>Analysis Tool</span></div>
         </div>
-        <div class="landing-footer-perks">
-          <div><i class="ti ti-lock" aria-hidden="true"></i> Secure payments<br><span>Card, M-Pesa &amp; Crypto</span></div>
-          <div><i class="ti ti-circle-check" aria-hidden="true"></i> Cancel anytime<br><span>Hassle-free</span></div>
+        <div class="landing-footer-col landing-footer-tag">AI-powered analytics for Deriv synthetic markets.</div>
+        <div class="landing-footer-col landing-footer-perk">
+          <div class="landing-footer-icon"><i class="ti ti-lock" aria-hidden="true"></i></div>
+          <div><div class="landing-footer-perk-title">Secure payments</div><div class="landing-footer-perk-sub">Card, M-Pesa &amp; Crypto</div></div>
+        </div>
+        <div class="landing-footer-col landing-footer-perk">
+          <div class="landing-footer-icon"><i class="ti ti-shield-check" aria-hidden="true"></i></div>
+          <div><div class="landing-footer-perk-title">Cancel anytime</div><div class="landing-footer-perk-sub">Hassle-free</div></div>
         </div>
       </footer>
     </div>
