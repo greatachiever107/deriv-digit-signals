@@ -36,8 +36,15 @@ const els = {
   landingWrap: document.getElementById('landingWrap'),
 };
 
+const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function resolveSystemTheme() {
+  return systemDarkQuery.matches ? 'dark' : 'light';
+}
+
 function applyTheme(theme) {
-  if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  const effective = theme === 'system' ? resolveSystemTheme() : theme;
+  if (effective === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.removeAttribute('data-theme');
   localStorage.setItem('theme', theme);
   [...els.themeToggle.children].forEach((btn) => {
@@ -46,11 +53,15 @@ function applyTheme(theme) {
 }
 
 els.themeToggle.addEventListener('click', (e) => {
-  const choice = e.target.dataset.themeChoice;
+  const choice = e.target.closest('button')?.dataset.themeChoice;
   if (choice) applyTheme(choice);
 });
 
-applyTheme(localStorage.getItem('theme') === 'dark' ? 'dark' : 'light');
+systemDarkQuery.addEventListener('change', () => {
+  if (localStorage.getItem('theme') === 'system') applyTheme('system');
+});
+
+applyTheme(localStorage.getItem('theme') || 'light');
 
 let activeTab = 'matches-differs';
 let unmountCurrentTab = null;

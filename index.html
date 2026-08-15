@@ -37,10 +37,11 @@
       <div class="head-right">
         <div id="accountWidget"></div>
         <div class="theme-toggle" id="themeToggle">
-          <button data-theme-choice="light"><i class="ti ti-sun" aria-hidden="true"></i> Light</button>
-          <button data-theme-choice="dark"><i class="ti ti-moon" aria-hidden="true"></i> Dark</button>
+          <button data-theme-choice="light" aria-label="Light theme"><i class="ti ti-sun" aria-hidden="true"></i></button>
+          <button data-theme-choice="dark" aria-label="Dark theme"><i class="ti ti-moon" aria-hidden="true"></i></button>
+          <button data-theme-choice="system" aria-label="System theme"><i class="ti ti-device-desktop" aria-hidden="true"></i></button>
         </div>
-        <div class="status">
+        <div class="status status-pill">
           <div class="dot" id="statusDot"></div>
           <span id="statusText">connecting…</span>
         </div>
