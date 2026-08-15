@@ -1,4 +1,4 @@
-import { supabaseConfigured } from './supabaseClient.js';
+import { supabaseConfigured, setRememberMe } from './supabaseClient.js';
 import {
   authState,
   onAuthChange,
@@ -111,30 +111,50 @@ export function mountGate(container) {
 
     card.innerHTML = `
       <div class="auth-tabs">
-        <button class="auth-tab ${!isSignup && !isForgot ? 'active' : ''}" data-screen="signin">Sign in</button>
-        <button class="auth-tab ${isSignup ? 'active' : ''}" data-screen="signup">Create account</button>
+        <button class="auth-tab ${!isSignup && !isForgot ? 'active' : ''}" data-screen="signin"><i class="ti ti-user" aria-hidden="true"></i> Sign in</button>
+        <button class="auth-tab ${isSignup ? 'active' : ''}" data-screen="signup"><i class="ti ti-user-plus" aria-hidden="true"></i> Create account</button>
       </div>
       ${isForgot ? `
-        <h2 style="margin-top:16px;">Reset your password</h2>
+        <h2 style="margin-top:18px;">Reset your password</h2>
         <div class="sub" style="margin-bottom:16px;">Enter your account email and we'll send you a reset link.</div>
         <form id="auth-form">
           <label class="lbl">Email</label>
-          <input type="email" name="email" required autocomplete="email" class="auth-input" />
+          <div class="auth-input-group">
+            <i class="ti ti-mail" aria-hidden="true"></i>
+            <input type="email" name="email" required autocomplete="email" class="auth-input" placeholder="Enter your email" />
+          </div>
           ${formError ? `<div class="auth-error">${formError}</div>` : ''}
           <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Sending…' : 'Send reset link'}</button>
         </form>
         <div class="auth-switch"><a href="#" id="auth-back">Back to sign in</a></div>
       ` : `
-        <h2 style="margin-top:16px;">${isSignup ? 'Create your account' : 'Welcome back'}</h2>
+        <div class="auth-card-heading-row">
+          <h2 style="margin-top:18px;">${isSignup ? 'Create your account' : 'Welcome back'}</h2>
+          <i class="ti ti-activity" aria-hidden="true"></i>
+        </div>
+        <div class="sub" style="margin-bottom:16px;">${isSignup ? 'Start your subscription to unlock the live tools.' : 'Sign in to access your dashboard.'}</div>
         <form id="auth-form">
           <label class="lbl">Email</label>
-          <input type="email" name="email" required autocomplete="email" class="auth-input" />
-          <label class="lbl" style="margin-top:10px;">Password</label>
-          <input type="password" name="password" required minlength="6" autocomplete="${isSignup ? 'new-password' : 'current-password'}" class="auth-input" />
+          <div class="auth-input-group">
+            <i class="ti ti-mail" aria-hidden="true"></i>
+            <input type="email" name="email" required autocomplete="email" class="auth-input" placeholder="Enter your email" />
+          </div>
+          <label class="lbl" style="margin-top:10px;display:block;">Password</label>
+          <div class="auth-input-group">
+            <i class="ti ti-lock" aria-hidden="true"></i>
+            <input type="password" name="password" required minlength="6" autocomplete="${isSignup ? 'new-password' : 'current-password'}" class="auth-input" placeholder="Enter your password" id="password-field" />
+            <button type="button" class="toggle-visibility" id="toggle-password-visibility" aria-label="Show password"><i class="ti ti-eye" aria-hidden="true"></i></button>
+          </div>
+          ${!isSignup ? `
+            <div class="auth-row-between">
+              <label class="auth-remember"><input type="checkbox" name="remember" checked /> Remember me</label>
+              <a href="#" id="auth-forgot" class="auth-forgot-link">Forgot password?</a>
+            </div>
+          ` : ''}
           ${formError ? `<div class="auth-error">${formError}</div>` : ''}
           <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait…' : (isSignup ? 'Create account' : 'Sign in')}</button>
         </form>
-        ${!isSignup ? `<div class="auth-switch"><a href="#" id="auth-forgot">Forgot password?</a></div>` : ''}
+        <div class="auth-terms">By ${isSignup ? 'creating an account' : 'signing in'}, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</div>
       `}
     `;
 
@@ -151,6 +171,17 @@ export function mountGate(container) {
 
     const forgotLink = card.querySelector('#auth-forgot');
     if (forgotLink) forgotLink.addEventListener('click', (e) => { e.preventDefault(); screen = 'forgot'; formError = ''; render(); });
+
+    const toggleBtn = card.querySelector('#toggle-password-visibility');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const field = card.querySelector('#password-field');
+        const showing = field.type === 'text';
+        field.type = showing ? 'password' : 'text';
+        toggleBtn.innerHTML = showing ? '<i class="ti ti-eye" aria-hidden="true"></i>' : '<i class="ti ti-eye-off" aria-hidden="true"></i>';
+        toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      });
+    }
 
     const form = card.querySelector('#auth-form');
     form.addEventListener('submit', async (e) => {
@@ -173,6 +204,7 @@ export function mountGate(container) {
           window.alert('Check your email for a password reset link.');
           return;
         }
+        if (!isSignup) setRememberMe(data.get('remember') === 'on');
         const { error } = isSignup ? await signUp(email, password) : await signIn(email, password);
         if (error) throw error;
         if (isSignup) {

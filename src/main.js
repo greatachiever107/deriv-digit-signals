@@ -33,6 +33,7 @@ const els = {
   appRoot: document.getElementById('appRoot'),
   authGate: document.getElementById('authGate'),
   accountWidget: document.getElementById('accountWidget'),
+  landingWrap: document.getElementById('landingWrap'),
 };
 
 function applyTheme(theme) {
@@ -178,10 +179,12 @@ function renderGate() {
 
   if (allowed) {
     els.appRoot.style.display = '';
+    els.landingWrap.style.display = 'none';
     if (unmountGate) { unmountGate(); unmountGate = null; els.authGate.innerHTML = ''; }
     startAppOnce();
   } else {
     els.appRoot.style.display = 'none';
+    els.landingWrap.style.display = '';
     if (!unmountGate) unmountGate = mountGate(els.authGate);
   }
 }
