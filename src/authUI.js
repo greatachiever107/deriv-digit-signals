@@ -11,6 +11,33 @@ import {
   refreshProfile,
 } from './auth.js';
 import { authFetch, publicFetch } from './backendHttp.js';
+import { TERMS_HTML, PRIVACY_HTML } from './legalContent.js';
+
+function openLegalModal(title, bodyHtml) {
+  const existing = document.getElementById('legal-modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'legal-modal-overlay';
+  overlay.className = 'legal-modal-overlay';
+  overlay.innerHTML = `
+    <div class="legal-modal" role="dialog" aria-modal="true" aria-label="${title}">
+      <div class="legal-modal-header">
+        <h3>${title}</h3>
+        <button class="legal-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="legal-modal-body">${bodyHtml}</div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  function close() { overlay.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('.legal-modal-close').addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+}
 
 // Which screen within the signed-out flow is showing. Reset on every full
 // re-render trigger (auth state change), not persisted — a page reload
@@ -154,7 +181,7 @@ export function mountGate(container) {
           ${formError ? `<div class="auth-error">${formError}</div>` : ''}
           <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait…' : (isSignup ? 'Create account' : 'Sign in')}</button>
         </form>
-        <div class="auth-terms">By ${isSignup ? 'creating an account' : 'signing in'}, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</div>
+        <div class="auth-terms">By ${isSignup ? 'creating an account' : 'signing in'}, you agree to our <a href="#" id="link-terms">Terms of Service</a> and <a href="#" id="link-privacy">Privacy Policy</a>.</div>
       `}
     `;
 
@@ -182,6 +209,12 @@ export function mountGate(container) {
         toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
       });
     }
+
+    const termsLink = card.querySelector('#link-terms');
+    if (termsLink) termsLink.addEventListener('click', (e) => { e.preventDefault(); openLegalModal('Terms of Service', TERMS_HTML); });
+
+    const privacyLink = card.querySelector('#link-privacy');
+    if (privacyLink) privacyLink.addEventListener('click', (e) => { e.preventDefault(); openLegalModal('Privacy Policy', PRIVACY_HTML); });
 
     const form = card.querySelector('#auth-form');
     form.addEventListener('submit', async (e) => {
