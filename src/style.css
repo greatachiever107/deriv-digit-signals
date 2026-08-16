@@ -280,7 +280,7 @@ input[type=range]{flex:1;accent-color:var(--match);}
   overflow:hidden;
   border-radius:28px;
   padding:56px 48px 64px;
-  background:linear-gradient(112deg,#FBFDFF 0%,#EAF3FF 22%,#BEE0FF 36%,#4C8FE0 52%,#1568C4 66%,var(--fq-navy) 82%,var(--fq-navy-deep) 100%);
+  background:linear-gradient(112deg,#FBFDFF 0%,#EAF3FF 16%,#8FC3F5 28%,#3D7DD6 42%,#1568C4 58%,var(--fq-navy) 78%,var(--fq-navy-deep) 100%);
 }
 :root[data-theme="dark"] .landing-hero{
   background:linear-gradient(112deg,#0E141F 0%,#101A2C 20%,#132842 36%,#164070 52%,#155796 66%,var(--fq-navy) 82%,var(--fq-navy-deep) 100%);
@@ -302,7 +302,7 @@ input[type=range]{flex:1;accent-color:var(--match);}
 }
 @keyframes hero-glow{0%,100%{opacity:.75;}50%{opacity:1;}}
 
-.landing-hero-bg{position:absolute;inset:0;z-index:0;pointer-events:none;}
+.landing-hero-bg{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
 
 /* Layer 2 — large low-opacity abstract geometry, blurred */
 .landing-geo{position:absolute;color:var(--fq-cyan);opacity:.10;filter:blur(.5px);}
@@ -311,7 +311,7 @@ input[type=range]{flex:1;accent-color:var(--match);}
 :root[data-theme="dark"] .landing-geo{opacity:.16;}
 
 /* Layer 3 — network/node pattern, bottom-left, faint */
-.landing-network{position:absolute;left:0;bottom:0;width:42%;height:60%;opacity:.55;}
+.landing-network{position:absolute;left:0;bottom:0;width:42%;height:60%;opacity:.55;z-index:1;}
 .landing-network .net-dots circle{fill:var(--fq-cyan);}
 .landing-network .net-lines line{stroke:rgba(120,190,255,.35);stroke-width:1;}
 .landing-network .net-trend{fill:none;stroke:rgba(0,217,255,.5);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
