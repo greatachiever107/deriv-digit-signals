@@ -1,4 +1,4 @@
-import { supabaseConfigured, setRememberMe } from './supabaseClient.js';
+﻿import { supabaseConfigured, setRememberMe } from './supabaseClient.js';
 import {
   authState,
   onAuthChange,
@@ -40,7 +40,7 @@ function openLegalModal(title, bodyHtml) {
 }
 
 // Which screen within the signed-out flow is showing. Reset on every full
-// re-render trigger (auth state change), not persisted — a page reload
+// re-render trigger (auth state change), not persisted -- a page reload
 // always starts back at 'signin', except password-recovery links, which
 // auth.js detects independently via authState.passwordRecovery.
 let screen = 'signin'; // 'signin' | 'signup' | 'forgot'
@@ -49,15 +49,32 @@ let formBusy = false;
 let checkoutBusy = false;
 let cryptoOpen = false;
 let cryptoBusy = false;
-let cryptoInfo = null; // { walletAddress, priceUsdt, network, accessDays } — fetched once, lazily
+let cryptoInfo = null; // { walletAddress, priceUsdt, network, accessDays } -- fetched once, lazily
 let cryptoInfoLoading = false;
-let activeRender = null; // set by mountGate — lets the async crypto-info fetch below trigger a re-render once it lands
+let cryptoInfoFailed = false; // true only after all retries are exhausted, so we can show a manual retry option
+
+// Retries a few times with backoff before giving up -- Render's free tier
+// spins the backend down after inactivity, so the first request after a
+// while can take 30-60s to wake it up. A single unretried attempt was
+// silently failing and just hiding the crypto payment option with no way
+// back short of a full page reload.
+function fetchCryptoInfoWithRetry(attempt = 0) {
+  const delays = [0, 4000, 10000]; // immediate, then +4s, then +10s
+  return publicFetch('/api/billing/crypto/info').catch((err) => {
+    if (attempt < delays.length - 1) {
+      return new Promise((resolve) => setTimeout(resolve, delays[attempt + 1]))
+        .then(() => fetchCryptoInfoWithRetry(attempt + 1));
+    }
+    throw err;
+  });
+}
+let activeRender = null; // set by mountGate -- lets the async crypto-info fetch below trigger a re-render once it lands
 
 function configWarningHtml() {
   return `
     <div class="note" style="margin:0 0 20px;">
       <b>Not configured yet.</b> Login won't work until <code>VITE_SUPABASE_URL</code> and
-      <code>VITE_SUPABASE_ANON_KEY</code> are set — see AUTH_BILLING_SETUP.md at the project root.
+      <code>VITE_SUPABASE_ANON_KEY</code> are set -- see AUTH_BILLING_SETUP.md at the project root.
     </div>
   `;
 }
@@ -73,7 +90,7 @@ function buildCryptoSectionHtml() {
     <div class="crypto-section">
       <div class="sub" style="margin-bottom:6px;">
         Send exactly <b>${priceUsdt} USDT</b> on <b>${network}</b> to the address below.
-        This activates access for ${accessDays} days — it's a one-time payment, not
+        This activates access for ${accessDays} days -- it's a one-time payment, not
         auto-renewing, so you'll pay again to extend once it runs out.
       </div>
       <div class="crypto-address-row">
@@ -82,13 +99,13 @@ function buildCryptoSectionHtml() {
       </div>
       <div class="auth-error" style="margin:12px 0;">
         Only send USDT on <b>BNB Smart Chain (BEP-20)</b>. Sending on any other network, or
-        sending a different token, cannot be recovered. Crypto payments are final —
+        sending a different token, cannot be recovered. Crypto payments are final --
         there are no refunds.
       </div>
       <label class="lbl">Transaction hash (after sending)</label>
       <input type="text" id="crypto-tx-input" class="auth-input" placeholder="0x..." />
       <button type="button" id="crypto-verify-btn" class="auth-submit" ${cryptoBusy ? 'disabled' : ''}>
-        ${cryptoBusy ? 'Verifying…' : 'Verify payment'}
+        ${cryptoBusy ? 'Verifying...' : 'Verify payment'}
       </button>
     </div>
   `;
@@ -110,7 +127,7 @@ export function mountGate(container) {
     }
 
     if (!authState.ready) {
-      wrap.innerHTML = `<div class="auth-card"><div class="sub">Loading…</div></div>`;
+      wrap.innerHTML = `<div class="auth-card"><div class="sub">Loading...</div></div>`;
       return wrap;
     }
 
@@ -151,7 +168,7 @@ export function mountGate(container) {
             <input type="email" name="email" required autocomplete="email" class="auth-input" placeholder="Enter your email" />
           </div>
           ${formError ? `<div class="auth-error">${formError}</div>` : ''}
-          <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Sending…' : 'Send reset link'}</button>
+          <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Sending...' : 'Send reset link'}</button>
         </form>
         <div class="auth-switch"><a href="#" id="auth-back">Back to sign in</a></div>
       ` : `
@@ -179,7 +196,7 @@ export function mountGate(container) {
             </div>
           ` : ''}
           ${formError ? `<div class="auth-error">${formError}</div>` : ''}
-          <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait…' : (isSignup ? 'Create account' : 'Sign in')}</button>
+          <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait...' : (isSignup ? 'Create account' : 'Sign in')}</button>
         </form>
         <div class="auth-terms">By ${isSignup ? 'creating an account' : 'signing in'}, you agree to our <a href="#" id="link-terms">Terms of Service</a> and <a href="#" id="link-privacy">Privacy Policy</a>.</div>
       `}
@@ -209,6 +226,13 @@ export function mountGate(container) {
         toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
       });
     }
+
+    const cryptoRetryLink = card.querySelector('#crypto-retry-link');
+    if (cryptoRetryLink) cryptoRetryLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      cryptoInfoFailed = false;
+      if (activeRender) activeRender();
+    });
 
     const termsLink = card.querySelector('#link-terms');
     if (termsLink) termsLink.addEventListener('click', (e) => { e.preventDefault(); openLegalModal('Terms of Service', TERMS_HTML); });
@@ -243,7 +267,7 @@ export function mountGate(container) {
         if (isSignup) {
           formBusy = false;
           render();
-          window.alert('Account created — check your email to confirm it, then sign in.');
+          window.alert('Account created -- check your email to confirm it, then sign in.');
           screen = 'signin';
           render();
           return;
@@ -269,7 +293,7 @@ export function mountGate(container) {
         <label class="lbl">New password</label>
         <input type="password" name="password" required minlength="6" autocomplete="new-password" class="auth-input" />
         ${formError ? `<div class="auth-error">${formError}</div>` : ''}
-        <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Saving…' : 'Save new password'}</button>
+        <button type="submit" class="auth-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Saving...' : 'Save new password'}</button>
       </form>
     `;
     const form = card.querySelector('#reset-form');
@@ -286,7 +310,7 @@ export function mountGate(container) {
         render();
         return;
       }
-      window.alert('Password updated — you\'re signed in.');
+      window.alert('Password updated -- you\'re signed in.');
       render();
     });
     return card;
@@ -299,15 +323,16 @@ export function mountGate(container) {
 
     if (!cryptoInfo && !cryptoInfoLoading) {
       cryptoInfoLoading = true;
-      publicFetch('/api/billing/crypto/info')
+      cryptoInfoFailed = false;
+      fetchCryptoInfoWithRetry()
         .then((info) => { cryptoInfo = info; })
-        .catch(() => { cryptoInfo = null; })
+        .catch(() => { cryptoInfo = null; cryptoInfoFailed = true; })
         .finally(() => { cryptoInfoLoading = false; if (activeRender) activeRender(); });
     }
 
     const status = checkoutStatusFromUrl();
     const cancelledNote = status === 'cancelled'
-      ? `<div class="auth-error" style="margin-bottom:14px;">Checkout was cancelled — no charge was made.</div>` : '';
+      ? `<div class="auth-error" style="margin-bottom:14px;">Checkout was cancelled -- no charge was made.</div>` : '';
 
     const cryptoAvailable = cryptoInfo && cryptoInfo.walletAddress;
 
@@ -318,8 +343,13 @@ export function mountGate(container) {
         Signed in as <b>${authState.session.user.email}</b>. A subscription is required to access the live tools.
       </div>
       ${cancelledNote}
-      <button id="checkout-btn" class="auth-submit" ${checkoutBusy ? 'disabled' : ''}>${checkoutBusy ? 'Redirecting…' : '<i class="ti ti-credit-card" aria-hidden="true"></i> Pay with Card or M-Pesa (Coming soon)'}</button>
+      <button id="checkout-btn" class="auth-submit" ${checkoutBusy ? 'disabled' : ''}>${checkoutBusy ? 'Redirecting...' : '<i class="ti ti-credit-card" aria-hidden="true"></i> Pay with Card or M-Pesa (Coming soon)'}</button>
 
+      ${cryptoInfoFailed ? `
+        <div class="sub" style="text-align:center;margin-top:12px;font-size:13px;">
+          Couldn't load USDT payment details. <a href="#" id="crypto-retry-link">Try again</a>
+        </div>
+      ` : ''}
       ${cryptoAvailable ? `
         <button id="crypto-toggle" class="auth-submit" style="margin-top:10px;background:var(--panel-2);color:inherit;">
           <i class="ti ti-coin" aria-hidden="true"></i> ${cryptoOpen ? 'Hide USDT payment option' : 'Pay with USDT instead'}
@@ -378,7 +408,7 @@ export function mountGate(container) {
           cryptoBusy = false;
           // A successful verify triggers isSubscribed() to flip true, and
           // the onAuthChange-driven render loop swaps the whole gate away
-          // — nothing else to do here.
+          // -- nothing else to do here.
         } catch (err) {
           formError = err.message;
           cryptoBusy = false;
@@ -406,7 +436,7 @@ export function mountGate(container) {
   });
 
   // If we just landed back from Stripe/Paystack with ?checkout=success,
-  // the webhook may take a few seconds to land — poll the profile briefly
+  // the webhook may take a few seconds to land -- poll the profile briefly
   // so the subscribe screen clears itself without the user reloading.
   let pollTimer = null;
   if (checkoutStatusFromUrl() === 'success') {
@@ -430,7 +460,7 @@ export function mountAccountWidget(container) {
     const end = authState.profile?.current_period_end;
     if (!end) return '';
     const days = Math.max(0, Math.ceil((new Date(end) - Date.now()) / (24 * 60 * 60 * 1000)));
-    return ` · ${days}d left`;
+    return ` . ${days}d left`;
   }
 
   function render() {
@@ -460,7 +490,7 @@ export function mountAccountWidget(container) {
     billingBtn.addEventListener('click', async () => {
       if (plan === 'stripe') {
         billingBtn.disabled = true;
-        billingBtn.textContent = '…';
+        billingBtn.textContent = '...';
         try {
           const { url } = await authFetch('/api/billing/portal', { method: 'POST' });
           window.location.href = url;
@@ -475,7 +505,7 @@ export function mountAccountWidget(container) {
       if (plan === 'paystack') {
         if (!window.confirm('Cancel your card/M-Pesa subscription? You\'ll keep access until the current period ends.')) return;
         billingBtn.disabled = true;
-        billingBtn.textContent = '…';
+        billingBtn.textContent = '...';
         try {
           await authFetch('/api/billing/paystack/cancel', { method: 'POST' });
           await refreshProfile();
@@ -492,11 +522,11 @@ export function mountAccountWidget(container) {
         const txHash = window.prompt('Paste the transaction hash of your new USDT payment to extend access:');
         if (!txHash || !txHash.trim()) return;
         billingBtn.disabled = true;
-        billingBtn.textContent = 'Verifying…';
+        billingBtn.textContent = 'Verifying...';
         try {
           await authFetch('/api/billing/crypto/submit', { method: 'POST', body: JSON.stringify({ txHash: txHash.trim() }) });
           await refreshProfile();
-          window.alert('Payment verified — access extended.');
+          window.alert('Payment verified -- access extended.');
         } catch (err) {
           window.alert(err.message);
         }
