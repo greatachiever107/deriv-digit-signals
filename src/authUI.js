@@ -112,9 +112,26 @@ function buildCryptoSectionHtml() {
 }
 
 export function mountGate(container) {
+  let lastScreenType = null;
+
+  function currentScreenType() {
+    if (!supabaseConfigured) return 'config-warning';
+    if (!authState.ready) return 'loading';
+    if (authState.passwordRecovery) return 'reset';
+    if (!authState.session) return 'signedout';
+    return 'subscribe';
+  }
+
   function render() {
+    const type = currentScreenType();
     container.innerHTML = '';
-    container.appendChild(buildScreen());
+    const wrap = buildScreen();
+    container.appendChild(wrap);
+    if (type === lastScreenType) {
+      const card = wrap.querySelector('.auth-card');
+      if (card) card.style.animation = 'none';
+    }
+    lastScreenType = type;
   }
 
   function buildScreen() {
