@@ -319,7 +319,7 @@ input[type=range]{flex:1;accent-color:var(--match);}
 /* Layer 4 — candlestick chart + trend line, right side. Blue/cyan-led
    palette — green reserved for the CTA button and active tab only, per
    brand direction, so the scene itself reads as blue/navy/cyan first. */
-.landing-candles{position:absolute;right:-2%;top:4%;width:58%;height:70%;opacity:.85;}
+.landing-candles{position:absolute;right:-2%;top:4%;width:58%;height:92%;opacity:.85;}
 .landing-candles .grid-lines line{stroke:rgba(255,255,255,.08);stroke-width:1;}
 .landing-candles .wick{stroke:rgba(255,255,255,.35);stroke-width:1.4;}
 .landing-candles .candle-up{fill:var(--fq-cyan);opacity:.75;}
@@ -473,3 +473,13 @@ input[type=range]{flex:1;accent-color:var(--match);}
 }
 
 .brand-tagline{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--muted);margin:2px 0 0;}
+.landing-corner-net{position:absolute;right:0;bottom:0;width:40%;height:45%;opacity:.3;pointer-events:none;}
+.landing-corner-net .corner-net-lines line{stroke:rgba(120,190,255,.4);stroke-width:1;}
+.landing-corner-net .corner-net-nodes circle{fill:var(--fq-cyan);}
+:root[data-theme="dark"] .landing-corner-net{opacity:.4;}
+@media (max-width: 900px){
+  .landing-corner-net{opacity:.18;}
+}
+@media (max-width: 600px){
+  .landing-corner-net{display:none;}
+}
