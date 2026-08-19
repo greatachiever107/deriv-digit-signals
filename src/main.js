@@ -32,7 +32,7 @@ const els = {
   avgAccuracy: document.getElementById('avgAccuracy'),
   appRoot: document.getElementById('appRoot'),
   authGate: document.getElementById('authGate'),
-  accountWidget: document.getElementById('accountWidget'),
+  accountWidget: document.getElementById('accountSettingsWidget'),
   landingWrap: document.getElementById('landingWrap'),
 };
 
