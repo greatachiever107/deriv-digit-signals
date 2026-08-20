@@ -516,3 +516,6 @@ input[type=range]{flex:1;accent-color:var(--match);}
 /* --- ML Lab: distinct tinted card background instead of plain panel white --- */
 .model-card,#ensemble-card,#scheduled-card{background:linear-gradient(160deg,rgba(0,200,120,.06),rgba(0,168,150,.03));}
 :root[data-theme="dark"] .model-card,:root[data-theme="dark"] #ensemble-card,:root[data-theme="dark"] #scheduled-card{background:linear-gradient(160deg,rgba(0,200,120,.10),rgba(0,168,150,.04));}
+
+/* --- Fix grid items ballooning wider than viewport to fit content (e.g. scrollable histograms inside model cards) --- */
+.grid > div{min-width:0;}
