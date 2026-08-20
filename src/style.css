@@ -502,3 +502,11 @@ input[type=range]{flex:1;accent-color:var(--match);}
 .settings-heading{font-family:'Inter',sans-serif;font-size:18px;font-weight:700;margin:0 0 16px;}
 .settings-group{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
 .settings-subheading{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;}
+
+/* --- Mobile: prevent per-digit histogram bars from overflowing the viewport --- */
+@media (max-width:600px){
+  .hist{overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;}
+  .bar-col{flex:0 0 36px;}
+  .pct{font-size:10px;}
+  .digit-lbl{font-size:11px;}
+}
