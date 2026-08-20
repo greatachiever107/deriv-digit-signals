@@ -501,3 +501,15 @@ input[type=range]{flex:1;accent-color:var(--match);}
 .settings-heading{font-family:'Inter',sans-serif;font-size:18px;font-weight:700;margin:0 0 16px;}
 .settings-group{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
 .settings-subheading{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;}
+
+/* --- Per-tab card color identity (uses :has() to scope by existing ID
+   prefixes, no markup changes needed). Each tab gets a subtle tint using
+   colors already established in the brand palette for that concept. --- */
+.card:has([id^="md-"]){background:linear-gradient(160deg,rgba(0,168,150,.07),rgba(0,200,120,.03));}
+:root[data-theme="dark"] .card:has([id^="md-"]){background:linear-gradient(160deg,rgba(0,168,150,.12),rgba(0,200,120,.05));}
+
+.card:has([id^="eo-"]){background:linear-gradient(160deg,rgba(47,99,199,.06),rgba(180,121,26,.05));}
+:root[data-theme="dark"] .card:has([id^="eo-"]){background:linear-gradient(160deg,rgba(47,99,199,.12),rgba(180,121,26,.08));}
+
+.card:has([id^="dg-"]){background:linear-gradient(160deg,rgba(180,121,26,.07),rgba(216,83,46,.04));}
+:root[data-theme="dark"] .card:has([id^="dg-"]){background:linear-gradient(160deg,rgba(180,121,26,.12),rgba(216,83,46,.06));}
