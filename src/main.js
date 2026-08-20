@@ -6,6 +6,7 @@ import * as matchesDiffers from './tabs/matchesDiffers.js';
 import * as evenOdd from './tabs/evenOdd.js';
 import * as digits from './tabs/digits.js';
 import * as mlLab from './tabs/mlLab.js';
+import * as bots from './tabs/bots.js';
 import { initAuth, onAuthChange, isSubscribed, getAccessToken } from './auth.js';
 import { mountGate, mountAccountWidget } from './authUI.js';
 import { supabaseConfigured } from './supabaseClient.js';
@@ -15,6 +16,7 @@ const tabs = {
   'even-odd': evenOdd,
   'digits': digits,
   'ml-lab': mlLab,
+  'bots': bots,
 };
 
 const els = {

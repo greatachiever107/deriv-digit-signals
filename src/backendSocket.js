@@ -16,6 +16,7 @@ const marketState = new Map(); // symbol -> { name, digits, lastPrice, tickCount
 const updateListeners = new Set(); // called with the affected symbol, or null for a bulk update
 const statusListeners = new Set();
 const mlListeners = new Set();
+const botListeners = new Set(); // called with { type, ...payload } for any bot:* message — private to the signed-in user
 
 let mlState = { symbol: null, lastResult: null, lastClassicalResult: null, lastEnsembleResult: null };
 
@@ -153,6 +154,13 @@ function connect() {
         emitMl();
         break;
       }
+      case 'bot:tradePlaced':
+      case 'bot:trade':
+      case 'bot:error':
+      case 'bot:paused': {
+        botListeners.forEach((cb) => cb(data));
+        break;
+      }
       default:
         break;
     }
@@ -254,4 +262,13 @@ export function startMl(symbol) {
 
 export function stopMl() {
   send({ type: 'ml:stop' });
+}
+
+// Bot start/stop themselves go through authFetch (REST) in backendHttp.js,
+// not this socket — this is just for the live trade/error stream bots push
+// back once running, which is private per-user (the backend only ever
+// sends these to the socket belonging to the user whose bot generated them).
+export function onBotEvent(cb) {
+  botListeners.add(cb);
+  return () => botListeners.delete(cb);
 }
