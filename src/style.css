@@ -66,7 +66,8 @@ label.lbl{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mute
 
 .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
 .tab-btn{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:9px 14px;color:var(--muted);font-family:'Inter',sans-serif;font-weight:500;font-size:13px;cursor:pointer;transition:background .15s,color .15s,border-color .15s;}
-.tab-btn.active{color:var(--match);background:rgba(15,157,130,.12);border-color:var(--match);}
+.tab-btn.active{color:#04211D;background:linear-gradient(90deg,var(--fq-emerald),var(--fq-teal));border-color:transparent;box-shadow:0 6px 16px -6px rgba(0,168,150,.5);}
+:root[data-theme="dark"] .tab-btn.active{color:#04211D;}
 .tab-btn:hover{color:var(--text);}
 
 .tape-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:20px;}
