@@ -1,6 +1,7 @@
 import { authFetch } from '../backendHttp.js';
 import { onBotEvent } from '../backendSocket.js';
 import { getAccessToken } from '../auth.js';
+import { loadMarkets } from '../multiMarket.js';
 
 // Deriv's current OAuth2 + PKCE flow (Authorization Code with PKCE) — see
 // https://developers.deriv.com/docs/intro/oauth/. Requires VITE_DERIV_APP_ID
@@ -87,6 +88,8 @@ export function mount(container) {
   let account = null;
   let botDefs = [];
   let running = new Map(); // botId -> status row from /api/bots/status
+  let marketOptions = []; // [{ symbol, name }] — loaded from the same live feed the other tabs use
+  const selectedSymbol = new Map(); // botId -> symbol, for single-market bots only, defaults set once markets load
 
   function logLine(text) {
     if (els.log.firstChild && els.log.firstChild.textContent === 'No activity yet.') els.log.innerHTML = '';
@@ -151,12 +154,32 @@ export function mount(container) {
   function botCard(bot) {
     const status = running.get(bot.id);
     const isRunning = Boolean(status);
+    const isSingleMarket = bot.scope === 'single';
+    const currentSymbol = selectedSymbol.get(bot.id) || (marketOptions[0]?.symbol ?? 'R_100');
+
+    const marketRow = isSingleMarket ? `
+      <div class="threshold-row" style="margin-bottom:10px;">
+        <label class="lbl">Market</label>
+        <select class="bots-market-select" data-bot-id="${bot.id}" style="width:180px;" ${account ? '' : 'disabled'}>
+          ${marketOptions.length > 0
+            ? marketOptions.map((m) => `<option value="${m.symbol}" ${m.symbol === currentSymbol ? 'selected' : ''}>${m.name}</option>`).join('')
+            : `<option value="${currentSymbol}">${currentSymbol}</option>`}
+        </select>
+      </div>
+    ` : `
+      <div class="sub" style="margin-bottom:10px;">Scans every live market automatically — no fixed market to choose.</div>
+    `;
+
     return `
       <div class="card" data-bot-id="${bot.id}">
         <h2>${bot.name}</h2>
         <div class="sub" style="margin-bottom:14px;">${bot.description}</div>
         ${isRunning ? `
           <div class="signal-block">
+            <div class="signal-row">
+              <div><div class="signal-name">Market</div></div>
+              <div class="signal-val">${isSingleMarket ? status.symbol : 'All markets'}</div>
+            </div>
             <div class="signal-row">
               <div><div class="signal-name">Trades</div></div>
               <div class="signal-val">${status.stats.trades} (${status.stats.wins}W / ${status.stats.losses}L)</div>
@@ -169,6 +192,7 @@ export function mount(container) {
           ${status.pausedForLoss ? '<div class="sub" style="color:var(--err,#e5484d);margin:8px 0;">Paused — daily loss limit reached</div>' : ''}
           <button class="account-btn bots-stop-btn" data-bot-id="${bot.id}" style="margin-top:10px;">Stop bot</button>
         ` : `
+          ${marketRow}
           <div class="threshold-row" style="margin-bottom:10px;">
             <label class="lbl">Stake</label>
             <input type="number" min="0.35" step="0.01" value="1" class="bots-stake-input" data-bot-id="${bot.id}" style="width:90px;" ${account ? '' : 'disabled'} />
@@ -187,19 +211,27 @@ export function mount(container) {
   function renderBots() {
     els.grid.innerHTML = botDefs.map(botCard).join('');
 
+    els.grid.querySelectorAll('.bots-market-select').forEach((select) => {
+      select.addEventListener('change', () => {
+        selectedSymbol.set(select.dataset.botId, select.value);
+      });
+    });
+
     els.grid.querySelectorAll('.bots-start-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const botId = btn.dataset.botId;
         const stakeInput = els.grid.querySelector(`.bots-stake-input[data-bot-id="${botId}"]`);
         const lossInput = els.grid.querySelector(`.bots-loss-input[data-bot-id="${botId}"]`);
+        const marketSelect = els.grid.querySelector(`.bots-market-select[data-bot-id="${botId}"]`);
         const stake = parseFloat(stakeInput.value);
         const dailyLossLimit = lossInput.value ? parseFloat(lossInput.value) : 0;
+        const symbol = marketSelect ? marketSelect.value : undefined; // omitted entirely for multi-market bots, which ignore it anyway
         btn.disabled = true;
         btn.textContent = 'Starting…';
         try {
           const res = await authFetch(`/api/bots/${botId}/start`, {
             method: 'POST',
-            body: JSON.stringify({ stake, dailyLossLimit }),
+            body: JSON.stringify({ stake, dailyLossLimit, symbol }),
           });
           applyStatus(res.running);
           renderBots();
@@ -306,6 +338,15 @@ export function mount(container) {
     if (getAccessToken()) {
       await handleOauthCallback();
     }
+
+    // Best-effort — reuses the same live market feed the other tabs already
+    // depend on. If it's slow or fails (e.g. backend still cold-starting),
+    // bot cards fall back to whatever symbol is already selected/default,
+    // same as the rest of the app already handles this.
+    loadMarkets().then((list) => {
+      marketOptions = list;
+      renderBots();
+    }).catch(() => {});
 
     renderAccount();
     await refreshStatus();
