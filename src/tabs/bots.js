@@ -107,10 +107,14 @@ export function mount(container) {
       logLine(`${botName(data.botId)}: contract settled, P/L ${sign}${data.profit.toFixed(2)} — total ${sign}${data.stats.pnl.toFixed(2)} (${data.stats.wins}W/${data.stats.losses}L)`);
       refreshStatus();
     } else if (data.type === 'bot:error') {
-      logLine(`${botName(data.botId)}: error — ${data.message}`);
+      // botId is null for connection-level errors (e.g. a dropped Deriv
+      // session that couldn't be restored) that aren't specific to one bot.
+      logLine(data.botId ? `${botName(data.botId)}: error — ${data.message}` : `Connection issue — ${data.message}`);
     } else if (data.type === 'bot:paused') {
       logLine(`${botName(data.botId)}: paused automatically — daily loss limit reached`);
       refreshStatus();
+    } else if (data.type === 'bot:reconnected') {
+      logLine(`Reconnected to Deriv — resuming normally.`);
     }
   });
 

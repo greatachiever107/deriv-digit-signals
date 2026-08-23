@@ -157,7 +157,8 @@ function connect() {
       case 'bot:tradePlaced':
       case 'bot:trade':
       case 'bot:error':
-      case 'bot:paused': {
+      case 'bot:paused':
+      case 'bot:reconnected': {
         botListeners.forEach((cb) => cb(data));
         break;
       }
