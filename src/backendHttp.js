@@ -21,7 +21,11 @@ export async function authFetch(path, options = {}) {
   });
 
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(body.error || `Request failed (${res.status})`);
+    if (body.reconnectRequired) err.reconnectRequired = true;
+    throw err;
+  }
   return body;
 }
 

@@ -260,8 +260,7 @@ input[type=range]{flex:1;accent-color:var(--match);}
 .crypto-address-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
 .crypto-address{flex:1;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:12px;word-break:break-all;font-family:'JetBrains Mono',monospace;}
 
-/* ======================================================================
-   Landing page (signed-out experience): hero, auth card slot, features,
+/* ===============================================================   Landing page (signed-out experience): hero, auth card slot, features,
    risk disclaimer, footer. Uses Inter throughout — a deliberately
    different register from the JetBrains-Mono trading-terminal look of
    the dashboard beyond it, matching the marketing/auth vs professional-
@@ -519,3 +518,14 @@ input[type=range]{flex:1;accent-color:var(--match);}
 
 /* --- Fix grid items ballooning wider than viewport to fit content (e.g. scrollable histograms inside model cards) --- */
 .grid > div{min-width:0;}
+/* --- Per-tab card color identity (uses :has() to scope by existing ID
+   prefixes, no markup changes needed). Each tab gets a subtle tint using
+   colors already established in the brand palette for that concept. --- */
+.card:has([id^="md-"]){background:linear-gradient(160deg,rgba(0,168,150,.07),rgba(0,200,120,.03));}
+:root[data-theme="dark"] .card:has([id^="md-"]){background:linear-gradient(160deg,rgba(0,168,150,.12),rgba(0,200,120,.05));}
+
+.card:has([id^="eo-"]){background:linear-gradient(160deg,rgba(47,99,199,.06),rgba(180,121,26,.05));}
+:root[data-theme="dark"] .card:has([id^="eo-"]){background:linear-gradient(160deg,rgba(47,99,199,.12),rgba(180,121,26,.08));}
+
+.card:has([id^="dg-"]){background:linear-gradient(160deg,rgba(180,121,26,.07),rgba(216,83,46,.04));}
+:root[data-theme="dark"] .card:has([id^="dg-"]){background:linear-gradient(160deg,rgba(180,121,26,.12),rgba(216,83,46,.06));}
