@@ -529,3 +529,52 @@ input[type=range]{flex:1;accent-color:var(--match);}
 
 .card:has([id^="dg-"]){background:linear-gradient(160deg,rgba(180,121,26,.07),rgba(216,83,46,.04));}
 :root[data-theme="dark"] .card:has([id^="dg-"]){background:linear-gradient(160deg,rgba(180,121,26,.12),rgba(216,83,46,.06));}
+
+/* --- Bots tab: per-bot color identity, extending the same tinting pattern
+   used for the other tabs (subtle gradient wash + accent border), so the
+   plain white cards read as distinct bots at a glance instead of ten
+   identical white boxes. Colors are drawn from tokens already established
+   elsewhere in the app (--even/--odd/--match/--differ, --fq-*) so this
+   stays consistent with the rest of the product rather than introducing a
+   separate palette. --- */
+
+.card[data-bot-id="even-hunter"]{background:linear-gradient(160deg,rgba(47,99,199,.07),rgba(47,99,199,.02));border-left:3px solid var(--even);}
+:root[data-theme="dark"] .card[data-bot-id="even-hunter"]{background:linear-gradient(160deg,rgba(124,158,255,.12),rgba(124,158,255,.04));}
+
+.card[data-bot-id="odd-hunter"]{background:linear-gradient(160deg,rgba(180,121,26,.07),rgba(180,121,26,.02));border-left:3px solid var(--odd);}
+:root[data-theme="dark"] .card[data-bot-id="odd-hunter"]{background:linear-gradient(160deg,rgba(245,194,107,.12),rgba(245,194,107,.04));}
+
+.card[data-bot-id="match-sniper"]{background:linear-gradient(160deg,rgba(15,157,130,.07),rgba(15,157,130,.02));border-left:3px solid var(--match);}
+:root[data-theme="dark"] .card[data-bot-id="match-sniper"]{background:linear-gradient(160deg,rgba(45,212,191,.12),rgba(45,212,191,.04));}
+
+.card[data-bot-id="differ-guard"]{background:linear-gradient(160deg,rgba(216,83,46,.07),rgba(216,83,46,.02));border-left:3px solid var(--differ);}
+:root[data-theme="dark"] .card[data-bot-id="differ-guard"]{background:linear-gradient(160deg,rgba(249,115,85,.12),rgba(249,115,85,.04));}
+
+.card[data-bot-id="over-rider"]{background:linear-gradient(160deg,rgba(0,217,255,.07),rgba(0,217,255,.02));border-left:3px solid var(--fq-cyan);}
+:root[data-theme="dark"] .card[data-bot-id="over-rider"]{background:linear-gradient(160deg,rgba(0,217,255,.12),rgba(0,217,255,.04));}
+
+.card[data-bot-id="under-rider"]{background:linear-gradient(160deg,rgba(22,119,255,.07),rgba(22,119,255,.02));border-left:3px solid var(--fq-navy);}
+:root[data-theme="dark"] .card[data-bot-id="under-rider"]{background:linear-gradient(160deg,rgba(22,119,255,.14),rgba(22,119,255,.05));border-left-color:var(--fq-blue);}
+
+.card[data-bot-id="rise-runner"]{background:linear-gradient(160deg,rgba(0,200,120,.07),rgba(0,200,120,.02));border-left:3px solid var(--fq-emerald);}
+:root[data-theme="dark"] .card[data-bot-id="rise-runner"]{background:linear-gradient(160deg,rgba(0,200,120,.12),rgba(0,200,120,.04));}
+
+.card[data-bot-id="fall-runner"]{background:linear-gradient(160deg,rgba(226,68,92,.07),rgba(226,68,92,.02));border-left:3px solid #E2445C;}
+:root[data-theme="dark"] .card[data-bot-id="fall-runner"]{background:linear-gradient(160deg,rgba(255,107,133,.12),rgba(255,107,133,.04));border-left-color:#FF6B85;}
+
+.card[data-bot-id="parity-scanner"]{background:linear-gradient(135deg,rgba(47,99,199,.06) 0%,rgba(180,121,26,.06) 100%);border-left:3px solid var(--fq-teal);}
+:root[data-theme="dark"] .card[data-bot-id="parity-scanner"]{background:linear-gradient(135deg,rgba(124,158,255,.10) 0%,rgba(245,194,107,.10) 100%);}
+
+/* Quantum Bot — the flagship, scans everything, so it's the one card that
+   earns a bolder treatment: a gradient sweeping across the palette instead
+   of a single tint, plus a soft glow. Kept to one signature element rather
+   than applying this everywhere, so it still reads as the standout bot. */
+.card[data-bot-id="quantum-bot"]{
+  background:linear-gradient(135deg,rgba(0,217,255,.09) 0%,rgba(22,119,255,.07) 35%,rgba(0,168,150,.07) 65%,rgba(245,166,35,.08) 100%);
+  border-left:3px solid var(--fq-cyan);
+  box-shadow:0 8px 28px -14px rgba(0,168,150,.35);
+}
+:root[data-theme="dark"] .card[data-bot-id="quantum-bot"]{
+  background:linear-gradient(135deg,rgba(0,217,255,.16) 0%,rgba(22,119,255,.13) 35%,rgba(0,168,150,.13) 65%,rgba(245,166,35,.14) 100%);
+  box-shadow:0 8px 32px -12px rgba(0,168,150,.45);
+}
