@@ -159,6 +159,7 @@ export function mount(container) {
     const status = running.get(bot.id);
     const isRunning = Boolean(status);
     const isSingleMarket = bot.scope === 'single';
+    const isRiseFall = bot.family === 'rise-fall';
     const currentSymbol = selectedSymbol.get(bot.id) || (marketOptions[0]?.symbol ?? 'R_100');
 
     const marketRow = isSingleMarket ? `
@@ -174,6 +175,18 @@ export function mount(container) {
       <div class="sub" style="margin-bottom:10px;">Scans every live market automatically — no fixed market to choose.</div>
     `;
 
+    // Rise/Fall sensitivity: fast/slow SMA periods (ticks). Shorter periods
+    // react to smaller/more recent price moves (more entries, more noise);
+    // longer periods are steadier but slower and need more buffered ticks
+    // before the bot has enough data to decide (100-tick history limit).
+    const periodRow = isRiseFall ? `
+      <div class="threshold-row" style="margin-bottom:10px;">
+        <label class="lbl">Fast / Slow (ticks)</label>
+        <input type="number" min="2" max="99" step="1" value="5" class="bots-fast-input" data-bot-id="${bot.id}" style="width:60px;" ${account ? '' : 'disabled'} />
+        <input type="number" min="3" max="100" step="1" value="20" class="bots-slow-input" data-bot-id="${bot.id}" style="width:60px;margin-left:6px;" ${account ? '' : 'disabled'} />
+      </div>
+    ` : '';
+
     return `
       <div class="card" data-bot-id="${bot.id}">
         <h2>${bot.name}</h2>
@@ -184,6 +197,12 @@ export function mount(container) {
               <div><div class="signal-name">Market</div></div>
               <div class="signal-val">${isSingleMarket ? status.symbol : 'All markets'}</div>
             </div>
+            ${isRiseFall ? `
+            <div class="signal-row">
+              <div><div class="signal-name">Fast / Slow</div></div>
+              <div class="signal-val">${status.fastPeriod} / ${status.slowPeriod}</div>
+            </div>
+            ` : ''}
             <div class="signal-row">
               <div><div class="signal-name">Trades</div></div>
               <div class="signal-val">${status.stats.trades} (${status.stats.wins}W / ${status.stats.losses}L)</div>
@@ -197,6 +216,7 @@ export function mount(container) {
           <button class="account-btn bots-stop-btn" data-bot-id="${bot.id}" style="margin-top:10px;">Stop bot</button>
         ` : `
           ${marketRow}
+          ${periodRow}
           <div class="threshold-row" style="margin-bottom:10px;">
             <label class="lbl">Stake</label>
             <input type="number" min="0.35" step="0.01" value="1" class="bots-stake-input" data-bot-id="${bot.id}" style="width:90px;" ${account ? '' : 'disabled'} />
@@ -227,15 +247,19 @@ export function mount(container) {
         const stakeInput = els.grid.querySelector(`.bots-stake-input[data-bot-id="${botId}"]`);
         const lossInput = els.grid.querySelector(`.bots-loss-input[data-bot-id="${botId}"]`);
         const marketSelect = els.grid.querySelector(`.bots-market-select[data-bot-id="${botId}"]`);
+        const fastInput = els.grid.querySelector(`.bots-fast-input[data-bot-id="${botId}"]`);
+        const slowInput = els.grid.querySelector(`.bots-slow-input[data-bot-id="${botId}"]`);
         const stake = parseFloat(stakeInput.value);
         const dailyLossLimit = lossInput.value ? parseFloat(lossInput.value) : 0;
         const symbol = marketSelect ? marketSelect.value : undefined; // omitted entirely for multi-market bots, which ignore it anyway
+        const fastPeriod = fastInput ? parseInt(fastInput.value, 10) : undefined;
+        const slowPeriod = slowInput ? parseInt(slowInput.value, 10) : undefined;
         btn.disabled = true;
         btn.textContent = 'Starting…';
         try {
           const res = await authFetch(`/api/bots/${botId}/start`, {
             method: 'POST',
-            body: JSON.stringify({ stake, dailyLossLimit, symbol }),
+            body: JSON.stringify({ stake, dailyLossLimit, symbol, fastPeriod, slowPeriod }),
           });
           applyStatus(res.running);
           renderBots();

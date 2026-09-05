@@ -578,3 +578,9 @@ input[type=range]{flex:1;accent-color:var(--match);}
   background:linear-gradient(135deg,rgba(0,217,255,.16) 0%,rgba(22,119,255,.13) 35%,rgba(0,168,150,.13) 65%,rgba(245,166,35,.14) 100%);
   box-shadow:0 8px 32px -12px rgba(0,168,150,.45);
 }
+
+/* Trend Caller — deliberately distinct violet accent, separate from every
+   other bot's palette, to visually signal it's the standalone/experimental
+   one running on a different hypothesis than the rest. */
+.card[data-bot-id="trend-caller"]{background:linear-gradient(160deg,rgba(139,92,246,.08),rgba(139,92,246,.02));border-left:3px solid #8B5CF6;}
+:root[data-theme="dark"] .card[data-bot-id="trend-caller"]{background:linear-gradient(160deg,rgba(167,139,250,.14),rgba(167,139,250,.05));border-left-color:#A78BFA;}
